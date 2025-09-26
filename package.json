@@ -1,0 +1,11 @@
+{
+  "name": "block-party-web",
+  "private": true,
+  "packageManager": "pnpm@8.15.6",
+  "scripts": {
+    "dev": "pnpm --filter client dev",
+    "build": "pnpm --filter client build",
+    "preview": "pnpm --filter client preview",
+    "test": "pnpm --filter client test"
+  }
+}
