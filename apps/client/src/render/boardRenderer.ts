@@ -8,15 +8,24 @@ import {
   DynamicDrawUsage
 } from "three";
 import type { BoardState } from "../ecs/components/board";
+import type { BoardAnimations } from "../ecs/components/panelAnimation";
+import { positionKey } from "../ecs/components/panelAnimation";
 import { getPanelColor } from "./palette";
 import { PANEL_SIZE, PANEL_SPACING, getBoardOffsets } from "./boardGeometry";
+
+/**
+ * Linear interpolation helper
+ */
+const lerp = (start: number, end: number, t: number): number => {
+  return start + (end - start) * t;
+};
 
 export class BoardRenderer {
   private mesh: InstancedMesh | null = null;
 
   constructor(private readonly scene: Scene) {}
 
-  mount(board: BoardState) {
+  mount(board: BoardState, animations?: BoardAnimations) {
     this.dispose();
 
     const panelCount = board.cells.reduce(
@@ -49,8 +58,27 @@ export class BoardRenderer {
       }
       const column = index % board.width;
       const row = Math.floor(index / board.width);
-      const x = column * PANEL_SPACING - offsetX;
-      const y = row * PANEL_SPACING - offsetY;
+
+      // Check if this panel has an active animation
+      let x = column * PANEL_SPACING - offsetX;
+      let y = row * PANEL_SPACING - offsetY;
+
+      if (animations) {
+        const key = positionKey(column, row);
+        const animation = animations.animations.get(key);
+
+        if (animation) {
+          // Interpolate between from and to positions
+          const t = Math.min(animation.elapsedTime / animation.duration, 1);
+          const fromX = animation.fromCol * PANEL_SPACING - offsetX;
+          const fromY = animation.fromRow * PANEL_SPACING - offsetY;
+          const toX = animation.toCol * PANEL_SPACING - offsetX;
+          const toY = animation.toRow * PANEL_SPACING - offsetY;
+
+          x = lerp(fromX, toX, t);
+          y = lerp(fromY, toY, t);
+        }
+      }
 
       tempMatrix.makeTranslation(x, y, 0);
       mesh.setMatrixAt(instanceIndex, tempMatrix);
