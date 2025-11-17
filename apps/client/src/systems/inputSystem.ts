@@ -2,6 +2,7 @@ import type { System } from "../ecs/system";
 import type { World } from "../ecs/world";
 import { CursorComponent } from "../ecs/components/cursor";
 import { BoardComponent } from "../ecs/components/board";
+import { BoardAnimationsToken, SWAP_DURATION, positionKey } from "../ecs/components/panelAnimation";
 import { swapPanels } from "../game/rules";
 
 export class InputSystem implements System {
@@ -85,12 +86,52 @@ export class InputSystem implements System {
     const board = this.world.getComponent(cursor.board, BoardComponent);
     if (!board) return false;
 
+    // Get or create animations component
+    let animations = this.world.getComponent(cursor.board, BoardAnimationsToken);
+    if (!animations) {
+      animations = { animations: new Map() };
+      this.world.setComponent(cursor.board, BoardAnimationsToken, animations);
+    }
+
+    // Following Tetris Attack rules: don't allow swap if animations are active
+    if (animations.animations.size > 0) {
+      return false;
+    }
+
     const swapped = swapPanels(board, cursor.column, cursor.row);
     if (swapped === board) {
       return false;
     }
 
+    // Update board state immediately
     this.world.setComponent(cursor.board, BoardComponent, swapped);
+
+    // Create animations for the two swapped panels
+    const col1 = cursor.column;
+    const row1 = cursor.row;
+    const col2 = cursor.column + 1;
+    const row2 = cursor.row;
+
+    // Animation for left panel (moves right)
+    animations.animations.set(positionKey(col2, row2), {
+      fromCol: col1,
+      fromRow: row1,
+      toCol: col2,
+      toRow: row2,
+      elapsedTime: 0,
+      duration: SWAP_DURATION,
+    });
+
+    // Animation for right panel (moves left)
+    animations.animations.set(positionKey(col1, row1), {
+      fromCol: col2,
+      fromRow: row2,
+      toCol: col1,
+      toRow: row1,
+      elapsedTime: 0,
+      duration: SWAP_DURATION,
+    });
+
     return true;
   }
 }

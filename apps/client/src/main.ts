@@ -14,8 +14,10 @@ import { spawnCursor } from "./game/cursor";
 import { CursorRenderer } from "./render/cursorRenderer";
 import { SystemRunner } from "./ecs/system";
 import { InputSystem } from "./systems/inputSystem";
+import { createAnimationSystem } from "./systems/animationSystem";
 import { BoardComponent } from "./ecs/components/board";
 import { CursorComponent } from "./ecs/components/cursor";
+import { BoardAnimationsToken } from "./ecs/components/panelAnimation";
 import "./style.css";
 
 const root = document.getElementById("root");
@@ -29,6 +31,7 @@ const { entity: cursorEntity } = spawnCursor(world, boardEntity);
 
 const systems = new SystemRunner(world);
 systems.add(new InputSystem());
+systems.addFunction(createAnimationSystem(world));
 
 const scene = new Scene();
 scene.background = new Color(0x0f1118);
@@ -71,7 +74,6 @@ const onResize = () => {
 window.addEventListener("resize", onResize);
 
 let lastTime = performance.now();
-let currentBoard = board;
 
 const renderLoop = (time: number) => {
   const delta = (time - lastTime) / 1000;
@@ -80,14 +82,16 @@ const renderLoop = (time: number) => {
   systems.update(delta);
 
   const latestBoard = world.getComponent(boardEntity, BoardComponent);
-  if (latestBoard && latestBoard !== currentBoard) {
-    boardRenderer.mount(latestBoard);
-    currentBoard = latestBoard;
+  const animations = world.getComponent(boardEntity, BoardAnimationsToken);
+
+  // Re-mount board every frame during animations, or when board state changes
+  if (latestBoard) {
+    boardRenderer.mount(latestBoard, animations);
   }
 
   const cursorState = world.getComponent(cursorEntity, CursorComponent);
-  if (cursorState && currentBoard) {
-    cursorRenderer.update(cursorState, currentBoard);
+  if (cursorState && latestBoard) {
+    cursorRenderer.update(cursorState, latestBoard);
   }
 
   renderer.render(scene, camera);
